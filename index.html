@@ -654,7 +654,7 @@
       <button class="btn btn-primary" onclick="openAdminLogin()">
         🛡 Open Admin Dashboard
       </button>
-      <button class="btn btn-ghost" onclick="goPage('page-student-enter')">
+      <button class="btn btn-ghost" onclick="toast('Please use the quiz link provided by your teacher','error')">
         🎓 Student Access
       </button>
     </div>
@@ -863,26 +863,8 @@
 </div>
 
 <!-- ══════════════════════════════════════════
-     PAGE: STUDENT ENTER CODE
-════════════════════════════════════════════ -->
-<div class="page" id="page-student-enter">
-  <div style="max-width:440px;width:100%;padding:60px 24px;animation:fadeUp 0.5s ease both;text-align:center;">
-    <div style="font-size:48px;margin-bottom:16px;">🎓</div>
-    <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.02em;margin-bottom:8px;">Join a Quiz</h2>
-    <p class="text-muted" style="margin-bottom:36px;">Enter the quiz code or use the link from your teacher.</p>
-    <div class="card">
-      <div class="form-group">
-        <label class="form-label">Quiz Code</label>
-        <input class="form-input mono" id="quizCodeInput" placeholder="e.g. XK92-PQ" style="text-align:center;font-size:20px;letter-spacing:0.1em;text-transform:uppercase">
-      </div>
-      <button class="btn btn-primary" style="width:100%" onclick="enterQuizByCode()">Join Quiz →</button>
-    </div>
-    <p class="text-sm text-muted" style="margin-top:20px;cursor:pointer" onclick="goPage('page-landing')">← Back</p>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════════════
      PAGE: STUDENT INFO
+════════════════════════════════════════════ -->
 ════════════════════════════════════════════ -->
 <div class="page" id="page-student-info">
   <div class="student-form-wrap">
@@ -1214,7 +1196,7 @@ function renderQuizList() {
             <span class="share-url">${getStudentLink(q.code)}</span>
             <button class="btn btn-ghost btn-xs" onclick="copyLink('${q.id}')">📋 Copy</button>
           </div>
-          <p class="text-xs text-muted mt-8">⚠️ Students must open the <strong>same HTML file</strong> using this link, or manually enter code <span class="mono text-accent">${q.code}</span></p>
+          <p class="text-xs text-muted mt-8">✅ Students can open this link directly and will go straight to registration.</p>
         </div>
       </div>
       <div class="quiz-card-actions">
@@ -1721,7 +1703,7 @@ function submitQuiz() {
   save();
   renderResults(quiz, sub);
   goPage('page-results');
-  finishQuiz();
+  notifyQuizFinished(sub.score, state.currentStudent?.name || 'Guest');
 }
 
 
@@ -1822,9 +1804,8 @@ function checkURLQuiz() {
   if(quiz) {
     loadStudentInfoPage(quiz);
   } else {
-    // Show enter page pre-filled — student may need to open the right file
-    document.getElementById('quizCodeInput').value = code.toUpperCase();
-    goPage('page-student-enter');
+    toast('Invalid quiz link', 'error');
+    goPage('page-landing');
   }
 }
 
@@ -1832,30 +1813,12 @@ function checkURLQuiz() {
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-function finishQuiz() {
-    // 1. حساب السكور النهائي (تأكدي إن المتغيرات دي عندك في الـ state)
-    const finalScore = state.score || 0;
-    const studentName = (state.currentStudent && state.currentStudent.name) ? state.currentStudent.name : "Guest";
 
-    // 2. إرسال السكور والاسم للـ ESP32 عشان يحدث الـ Top Student والـ High Score
-    fetch(`/finish?score=${finalScore}&name=${encodeURIComponent(studentName)}`)
-        .then(() => console.log("ESP32: Results Updated on LCD "))
-        .catch(err => console.error("ESP32: Error sending results", err));
-
-    // 3. حفظ المحاولة في السجلات (Submissions) لو حابة
-    if (typeof saveSubmission === "function") {
-        saveSubmission(state.currentQuizId, state.currentStudent, finalScore);
-    }
-
-    // 4. الانتقال لصفحة النتائج النهائية
-    renderResultPage(); // الدالة اللي إنتِ كاتباها تحت
-    goPage('page-results');
+function notifyQuizFinished(finalScore, studentName) {
+  fetch(`/finish?score=${encodeURIComponent(finalScore)}&name=${encodeURIComponent(studentName || 'Guest')}`)
+    .then(() => console.log('ESP32: Results Updated on LCD'))
+    .catch(err => console.error('ESP32: Error sending results', err));
 }
-  renderResultPage();
-  
-  // بنخفي زرار الإعادة عشان الطالب ميمتحنش تاني
-  const retryBtn = document.querySelector('.btn-retry'); // لو فيه زرار بالاسم ده
-  if(retryBtn) retryBtn.style.display = 'none';
 
 
 // ─── INIT ───────────────────────────────────────
